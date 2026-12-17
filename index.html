@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kaleido Carillon - G0551</title>
+<style>
+  :root { --ink:#070914; --panel:#111429; --cyan:#67e7ff; --gold:#ffc868; --violet:#b58cff; --magenta:#ff77c8; --muted:#9ea6c7; }
+  * { box-sizing:border-box; }
+  html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#050713; color:#edf0ff; font-family:"Trebuchet MS","Segoe UI",sans-serif; }
+  body { display:grid; place-items:center; }
+  #game-shell { position:relative; width:min(100vw,177.777vh); height:min(56.25vw,100vh); max-width:1280px; max-height:720px; overflow:hidden; background:#080a18; box-shadow:0 20px 70px #000b; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; }
+  #hud { position:absolute; z-index:4; left:0; right:0; top:0; height:72px; display:flex; align-items:center; gap:12px; padding:10px 16px; background:linear-gradient(180deg,#090c20e8,#090c20b0 75%,transparent); pointer-events:none; }
+  .hud-item { height:52px; display:flex; flex-direction:column; justify-content:center; min-width:82px; }
+  .hud-item.level { min-width:190px; }
+  .label { color:#abb3d3; font-size:10px; text-transform:uppercase; letter-spacing:1.2px; }
+  .value { font-size:17px; font-weight:800; }
+  #stability-wrap { width:180px; }
+  #stability-track { height:8px; margin-top:5px; border:1px solid #ffffff22; border-radius:8px; background:#15172c; overflow:hidden; }
+  #stability-fill { height:100%; width:100%; border-radius:8px; background:linear-gradient(90deg,#ff6ba7,#ffc868,#67e7ff); box-shadow:0 0 10px #67e7ff; transition:width .12s; }
+  #progress-wrap { position:absolute; left:50%; bottom:-17px; width:min(54%,620px); transform:translateX(-50%); height:14px; }
+  #progress-track { height:5px; background:#1b1d38; border:1px solid #ffffff25; border-radius:5px; overflow:hidden; }
+  #progress-fill { height:100%; width:0%; background:linear-gradient(90deg,#7b67ff,#67e7ff,#ffc868); box-shadow:0 0 12px #67e7ff; }
+  .hud-actions { margin-left:auto; display:flex; gap:7px; pointer-events:auto; }
+  .icon-btn { width:38px; height:38px; border:1px solid #ffffff22; border-radius:7px; background:#15172eaa; color:#eff2ff; cursor:pointer; font-size:16px; box-shadow:inset 0 1px #ffffff12; }
+  .icon-btn:hover { border-color:#67e7ffaa; background:#20264a; }
+  #overlay { position:absolute; z-index:10; inset:0; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,#070916d9,#17102ed9); backdrop-filter:blur(5px); }
+  #overlay.hidden { display:none; }
+  .panel { width:min(720px,82%); min-height:300px; padding:28px 36px; border:1px solid #9ca9ff38; border-radius:8px; background:linear-gradient(145deg,#11152ceF,#090b1bdF); box-shadow:0 24px 80px #000b,inset 0 1px #ffffff12; text-align:center; position:relative; }
+  .panel:before { content:""; position:absolute; inset:8px; border:1px solid #67e7ff18; pointer-events:none; }
+  .kicker { color:#67e7ff; text-transform:uppercase; letter-spacing:3px; font-size:11px; }
+  h1,h2 { margin:8px 0 10px; font-family:Georgia,"Times New Roman",serif; letter-spacing:1px; }
+  h1 { font-size:54px; line-height:.95; text-shadow:0 0 28px #8a75ff55; }
+  h2 { font-size:36px; }
+  .subtitle { color:#bfc5df; margin:0 auto 22px; max-width:560px; line-height:1.55; }
+  .menu-actions { display:flex; justify-content:center; gap:10px; flex-wrap:wrap; }
+  button.primary, button.secondary { min-width:180px; height:48px; border-radius:7px; cursor:pointer; color:#f7f7ff; font-weight:800; letter-spacing:.3px; }
+  button.primary { border:1px solid #77efff; background:linear-gradient(135deg,#5066bd,#25b3bc); box-shadow:0 8px 24px #35d2dc26,inset 0 1px #ffffff55; }
+  button.secondary { border:1px solid #ffffff24; background:#171a35; }
+  button.primary:hover { filter:brightness(1.12); transform:translateY(-1px); }
+  button.secondary:hover { border-color:#b58cff; }
+  .level-select { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0 4px; }
+  .level-card { border:1px solid #ffffff20; background:#0d1024; border-radius:8px; padding:16px; cursor:pointer; text-align:left; }
+  .level-card:hover { border-color:#67e7ff99; background:#151936; }
+  .level-card strong { display:block; color:#ffc868; margin-bottom:5px; }
+  .level-card span { color:#adb5d3; font-size:12px; line-height:1.4; }
+  #instructions-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:18px 0; text-align:left; }
+  .instruction { border-left:2px solid #67e7ff; background:#090b1a88; padding:10px 12px; color:#bdc4df; font-size:12px; line-height:1.45; }
+  .instruction b { color:#fff; display:block; margin-bottom:3px; }
+  #touch-controls { display:none; position:absolute; z-index:6; left:16px; right:16px; bottom:12px; justify-content:space-between; pointer-events:none; }
+  .touch-group { display:flex; gap:7px; pointer-events:auto; }
+  .touch-btn { width:52px; height:44px; border-radius:7px; border:1px solid #ffffff30; background:#11162be0; color:#fff; font-weight:800; }
+  .touch-btn.strike { width:74px; background:linear-gradient(135deg,#5964aa,#25aab6); }
+  @media (hover:none),(pointer:coarse) { #touch-controls { display:flex; } #hud { height:64px; padding:7px 10px; } .hud-item.level { min-width:150px; } #stability-wrap { width:120px; } }
+  @media (max-width:700px) { .panel { width:92%; padding:20px 16px; } h1 { font-size:38px; } h2 { font-size:28px; } #instructions-grid { grid-template-columns:1fr; } .level-select { grid-template-columns:1fr; } .hud-item.level { min-width:110px; } #hud { gap:5px; } .label { font-size:8px; } .value { font-size:13px; } #stability-wrap { width:90px; } }
+</style>
+</head>
+<body>
+<div id="game-shell">
+  <canvas id="game" width="1280" height="720" aria-label="Kaleido Carillon game"></canvas>
+  <div id="hud">
+    <div class="hud-item level"><div class="label">Current stage</div><div class="value" id="level-name">Harmonic Garden</div></div>
+    <div class="hud-item" id="stability-wrap"><div class="label">Crystal stability</div><div id="stability-track"><div id="stability-fill"></div></div></div>
+    <div class="hud-item"><div class="label">Chord</div><div class="value" id="chord-value">-</div></div>
+    <div class="hud-item"><div class="label">Gates</div><div class="value" id="gate-value">0 / 2</div></div>
+    <div class="hud-item"><div class="label">Score</div><div class="value" id="score-value">0000</div></div>
+    <div class="hud-item"><div class="label">Time</div><div class="value" id="time-value">00:00</div></div>
+    <div class="hud-actions">
+      <button class="icon-btn" id="mute-btn" title="Mute sound" aria-label="Mute sound">♪</button>
+      <button class="icon-btn" id="restart-btn" title="Restart level" aria-label="Restart level">↻</button>
+      <button class="icon-btn" id="pause-btn" title="Pause" aria-label="Pause">Ⅱ</button>
+    </div>
+    <div id="progress-wrap"><div id="progress-track"><div id="progress-fill"></div></div></div>
+  </div>
+  <div id="touch-controls">
+    <div class="touch-group"><button class="touch-btn" data-action="left">A</button><button class="touch-btn" data-action="right">D</button></div>
+    <div class="touch-group"><button class="touch-btn" data-action="lane0">L</button><button class="touch-btn" data-action="lane1">R</button><button class="touch-btn" data-action="note0">C</button><button class="touch-btn" data-action="note1">E</button><button class="touch-btn" data-action="note2">G</button><button class="touch-btn strike" data-action="strike">STRIKE</button></div>
+  </div>
+  <div id="overlay"></div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const shell = document.getElementById('game-shell');
+  const overlay = document.getElementById('overlay');
+  const hud = {
+    level:document.getElementById('level-name'), stability:document.getElementById('stability-fill'),
+    chord:document.getElementById('chord-value'), gates:document.getElementById('gate-value'),
+    score:document.getElementById('score-value'), time:document.getElementById('time-value'), progress:document.getElementById('progress-fill')
+  };
+
+  const LEVELS = {
+    1:{name:'The Harmonic Garden', gates:[32,68], chordSets:[['C','E'],['G','C','E']], speed:4.1, axisSpeed:.48, misalign:.16, stabilityDrain:.7, lanes:1},
+    2:{name:'The Fractured Symphony', gates:[22,47,70,88], chordSets:[['C','G'],['E','C','G'],['G','E','C'],['C','E','G','C']], speed:5.2, axisSpeed:.78, misalign:.25, stabilityDrain:1.05, lanes:2},
+  };
+
+  const NOTES = [
+    {name:'C',freq:261.63,color:'#67e7ff'},
+    {name:'E',freq:329.63,color:'#ffc868'},
+    {name:'G',freq:392.00,color:'#ff77c8'}
+  ];
+
+  let state='menu', levelNum=1, level=LEVELS[1], lastTime=0, elapsed=0, muted=false, audio=null, ambientGain=null, ambientOscillators=[];
+  let keys={}, particles=[], ripples=[], feedback=[], crystal, beam, gateData, currentGate=-1, progress=0, score=0, stability=100;
+  let axisAngle=0, axisPulse=0, gateFlash=0, shake=0, selectedNote=0, selectedLane=0, chordLog=[], laneChallenge=0;
+  let finishFlash=0, transition=0, visualTime=0;
+
+  function initGame(n) {
+    levelNum=n; level=LEVELS[n]; elapsed=0; progress=0; score=0; stability=100; axisAngle=0; gateFlash=0; shake=0;
+    selectedNote=0; selectedLane=0; chordLog=[]; laneChallenge=0; currentGate=-1; finishFlash=0; particles=[]; ripples=[]; feedback=[];
+    keys={}; crystal={x:640,y:430,vx:0,vy:0,r:20,onBeam:true,falling:false}; beam={angle:0};
+    gateData=level.gates.map((p,i)=>({progress:p,open:false,hit:false,y:390- (i%2)*34,index:i}));
+    hud.level.textContent=level.name;
+    hud.gates.textContent='0 / '+level.gates.length;
+  }
+
+  function setOverlay(html) { overlay.innerHTML=html; overlay.classList.remove('hidden'); }
+  function hideOverlay() { overlay.classList.add('hidden'); overlay.innerHTML=''; }
+
+  function menuScreen() {
+    state='menu';
+    setOverlay(`<div class="panel"><div class="kicker">Game G0551</div><h1>KALEIDO<br>CARILLON</h1><p class="subtitle">Guide the crystal. Ring the shards. Keep the fractured symphony in balance.</p><div class="level-select"><button class="level-card" id="start1"><strong>I · The Harmonic Garden</strong><span>Learn the beam, meet the symmetry axes, and open two acoustic gates.</span></button><button class="level-card" id="start2"><strong>II · The Fractured Symphony</strong><span>Master split lanes, tighter timing, and four complex gate chords.</span></button></div><div class="menu-actions"><button class="secondary" id="how-btn">How to Play</button></div></div>`);
+    document.getElementById('start1').onclick=()=>startLevel(1);
+    document.getElementById('start2').onclick=()=>startLevel(2);
+    document.getElementById('how-btn').onclick=instructionsScreen;
+  }
+
+  function instructionsScreen() {
+    setOverlay(`<div class="panel"><div class="kicker">Controls & Objective</div><h2>Balance the Crystal</h2><div id="instructions-grid"><div class="instruction"><b>A / D or ← / →</b>Lean the beam left and right. Watch the glowing symmetry axes.</div><div class="instruction"><b>1 / 2 / 3 or Mouse</b>Select C, E, or G. In Level 2 use Q / L to switch left / right lanes.</div><div class="instruction"><b>Space or Click</b>Strike the selected shard. Strike only when the axis is aligned.</div></div><p class="subtitle" style="font-size:13px">At a gate, match the chord shown on the top. Wrong notes break stability. If the crystal leaves the beam, the run ends.</p><div class="menu-actions"><button class="primary" id="inst-start">Enter Level 1</button><button class="secondary" id="back-menu">Main Menu</button></div></div>`);
+    document.getElementById('inst-start').onclick=()=>startLevel(1);
+    document.getElementById('back-menu').onclick=menuScreen;
+  }
+
+  function startLevel(n) {
+    ensureAudio(); initGame(n); hideOverlay(); state='playing'; lastTime=performance.now();
+  }
+
+  function pauseScreen() {
+    if(state!=='playing') return;
+    state='paused';
+    setOverlay(`<div class="panel"><div class="kicker">Symphony suspended</div><h2>Paused</h2><p class="subtitle">The crystal is held in the current symmetry field.</p><div class="menu-actions"><button class="primary" id="resume-btn">Resume</button><button class="secondary" id="pause-restart">Restart Level</button><button class="secondary" id="pause-menu">Main Menu</button></div></div>`);
+    document.getElementById('resume-btn').onclick=resumeGame;
+    document.getElementById('pause-restart').onclick=()=>startLevel(levelNum);
+    document.getElementById('pause-menu').onclick=menuScreen;
+  }
+
+  function resumeGame() { hideOverlay(); state='playing'; lastTime=performance.now(); }
+
+  function completedScreen() {
+    state='completed';
+    const finalLevel=levelNum===2;
+    setOverlay(`<div class="panel"><div class="kicker">${finalLevel?'Carillon Mastered':'Gate Sequence Complete'}</div><h2>${finalLevel?'Victory':'Level Complete'}</h2><p class="subtitle">Crystal stability: ${Math.ceil(stability)} · Score: ${score.toLocaleString()} · Time: ${formatTime(elapsed)}</p><div class="menu-actions"><button class="primary" id="next-btn">${finalLevel?'Play Again':'Enter Level 2'}</button><button class="secondary" id="complete-menu">Main Menu</button></div></div>`);
+    document.getElementById('next-btn').onclick=()=>startLevel(finalLevel?1:2);
+    document.getElementById('complete-menu').onclick=menuScreen;
+    playChord([0,1,2],.14);
+  }
+
+  function gameOverScreen() {
+    state='gameover';
+    setOverlay(`<div class="panel"><div class="kicker">The crystal has fallen</div><h2>Symmetry Lost</h2><p class="subtitle">Recenter the beam and wait for the axis to turn toward alignment.</p><div class="menu-actions"><button class="primary" id="retry-btn">Retry Level</button><button class="secondary" id="over-menu">Main Menu</button></div></div>`);
+    document.getElementById('retry-btn').onclick=()=>startLevel(levelNum);
+    document.getElementById('over-menu').onclick=menuScreen;
+    playTone(82,.7,'triangle',.16); playTone(55,.8,'sine',.12,.25);
+  }
+
+  function formatTime(s) { const m=Math.floor(s/60); const r=Math.floor(s%60); return String(m).padStart(2,'0')+':'+String(r).padStart(2,'0'); }
+
+  function ensureAudio() {
+    if(muted) return;
+    if(!audio) {
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC) return;
+      audio=new AC();
+      startAmbient();
+    }
+    if(audio.state==='suspended') audio.resume();
+    if(ambientGain&&audio) {
+      ambientGain.gain.cancelScheduledValues(audio.currentTime);
+      ambientGain.gain.setTargetAtTime(.018,audio.currentTime,.08);
+    }
+  }
+
+  function startAmbient() {
+    if(!audio||ambientGain) return;
+    ambientGain=audio.createGain();
+    ambientGain.gain.setValueAtTime(.0001,audio.currentTime);
+    ambientGain.gain.exponentialRampToValueAtTime(.018,audio.currentTime+1.2);
+    ambientGain.connect(audio.destination);
+    [65.41,98.00].forEach((freq,i)=>{
+      const osc=audio.createOscillator();
+      const filter=audio.createBiquadFilter();
+      osc.type=i?'triangle':'sine'; osc.frequency.value=freq;
+      filter.type='lowpass'; filter.frequency.value=480;
+      osc.connect(filter).connect(ambientGain); osc.start(); ambientOscillators.push(osc);
+    });
+  }
+
+  function playTone(freq,duration,type='sine',volume=.09,delay=0) {
+    if(muted||!audio) return;
+    const t=audio.currentTime+delay;
+    const osc=audio.createOscillator(), gain=audio.createGain();
+    osc.type=type; osc.frequency.setValueAtTime(freq,t);
+    gain.gain.setValueAtTime(.0001,t); gain.gain.exponentialRampToValueAtTime(volume,t+.025); gain.gain.exponentialRampToValueAtTime(.0001,t+duration);
+    osc.connect(gain).connect(audio.destination); osc.start(t); osc.stop(t+duration+.05);
+  }
+
+  function playChord(indices,volume=.08) { indices.forEach((i,d)=>playTone(NOTES[i].freq,.7,'sine',volume,d*.07)); }
+
+  function toggleMute() {
+    muted=!muted;
+    document.getElementById('mute-btn').textContent=muted?'×':'♪';
+    if(muted&&ambientGain&&audio) {
+      ambientGain.gain.cancelScheduledValues(audio.currentTime);
+      ambientGain.gain.setTargetAtTime(.0001,audio.currentTime,.04);
+    } else ensureAudio();
+  }
+
+  function addParticles(x,y,color,count=12,speed=180) {
+    for(let i=0;i<count;i++){ const a=Math.random()*Math.PI*2, v=speed*(.35+Math.random()*.65); particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:.7+Math.random()*.5,max:.1+Math.random()*.5,color,size:1+Math.random()*3}); }
+  }
+  function addFeedback(text,x,y,color) { feedback.push({text,x,y,color,life:1.2}); }
+
+  function requiredChord() {
+    if(currentGate<0) return [];
+    const setIndex=Math.min(currentGate,level.chordSets.length-1);
+    return level.chordSets[setIndex];
+  }
+
+  function alignmentValue() { return Math.abs(Math.cos(axisAngle)); }
+
+  function isAligned() { return alignmentValue()> (levelNum===1?.76:.84); }
+
+  function strikeShard(noteIndex, lane=selectedLane) {
+    if(state!=='playing') return;
+    ensureAudio(); selectedNote=noteIndex; selectedLane=lane;
+    playTone(NOTES[noteIndex].freq,.62,'sine',.11);
+    const sx=lane===0?430:850, sy=570;
+    ripples.push({x:sx,y:sy,life:.55,color:NOTES[noteIndex].color,ring:0});
+
+    const aligned=isAligned();
+    if(currentGate>=0) {
+      const need=requiredChord();
+      const actual=NOTES[noteIndex].name;
+      const laneOk=levelNum===1||lane===laneChallenge;
+      if(aligned&&laneOk&&actual===need[chordLog.length]) {
+        chordLog.push(actual);
+        score+=180+Math.round(alignmentValue()*70);
+        stability=Math.min(100,stability+2.5);
+        addParticles(sx,sy,NOTES[noteIndex].color,16,220); addFeedback('In tune!',sx,sy-35,NOTES[noteIndex].color);
+        if(chordLog.length===need.length) unlockGate();
+      } else {
+        stability-=aligned?10:16;
+        chordLog=[];
+        score=Math.max(0,score-35); shake=10;
+        playTone(110,.22,'sawtooth',.07);
+        addFeedback(aligned?'Wrong chord':'Axis misaligned',sx,sy-35,'#ff7998');
+        if(!aligned) stability-=2;
+      }
+    } else {
+      if(aligned) { score+=25; stability=Math.min(100,stability+.8); addParticles(sx,sy,NOTES[noteIndex].color,8,150); addFeedback('Harmonic',sx,sy-35,NOTES[noteIndex].color); }
+      else { stability-=4; addFeedback('Misaligned',sx,sy-35,'#ff7998'); }
+    }
+  }
+
+  function unlockGate() {
+    if(currentGate<0) return;
+    const gate=gateData[currentGate]; gate.open=true; gate.hit=true; gateFlash=1;
+    score+=650+Math.round(stability*4); stability=Math.min(100,stability+12);
+    const gx=990, gy=gate.y; addParticles(gx,gy,'#67e7ff',34,280); ripples.push({x:gx,y:gy,life:1.1,color:'#ffc868',ring:0});
+    playChord([0,1,2],.12); addFeedback('ACOUSTIC GATE OPEN',gx-70,gy-70,'#ffc868');
+    currentGate=-1; chordLog=[];
+  }
+
+  function getGateAtProgress() {
+    for(let i=0;i<gateData.length;i++) if(!gateData[i].open&&progress>=gateData[i].progress-1.2&&progress<=gateData[i].progress+1.8) return i;
+    return -1;
+  }
+
+  function update(dt) {
+    if(state!=='playing') return;
+    elapsed+=dt; visualTime+=dt; transition=Math.max(0,transition-dt);
+    axisAngle+=dt*level.axisSpeed*(levelNum===2?1.22:1);
+    axisPulse+=dt*2;
+
+    let input=0;
+    if(keys.ArrowLeft||keys.KeyA) input-=1;
+    if(keys.ArrowRight||keys.KeyD) input+=1;
+    beam.angle+=(input*.68-beam.angle)*Math.min(1,dt*5);
+    beam.angle=Math.max(-.78,Math.min(.78,beam.angle));
+
+    const axisTarget=Math.sin(axisAngle)*level.misalign;
+    const beamSlope=Math.tan(beam.angle*.32)+axisTarget*.18;
+    const beamHalfLength=390;
+    const beamY=470+Math.tan(beam.angle*.32)*(crystal.x-640);
+    const crystalBottom=crystal.y+crystal.r;
+    const overBeam=Math.abs(crystal.x-640)<=beamHalfLength;
+
+    if(overBeam) {
+      if(crystalBottom>=beamY-2) {
+        const previousBottom=crystalBottom-crystal.vy*dt;
+        const impact=crystal.vy>210;
+        crystal.onBeam=true; crystal.falling=false;
+        crystal.y=beamY-crystal.r;
+        crystal.vy=impact?-Math.min(90,crystal.vy*.12):0;
+        crystal.vx+=beamSlope*520*dt;
+      } else {
+        crystal.onBeam=false;
+        crystal.vy+=780*dt;
+      }
+    } else {
+      crystal.onBeam=false; crystal.falling=true;
+      crystal.vy+=980*dt;
+    }
+
+    if(crystal.x<250||crystal.x>1030) {
+      crystal.falling=true;
+      crystal.vy+=180*dt;
+    }
+
+    crystal.vx*=overBeam?Math.pow(.992,dt*60):Math.pow(.998,dt*60);
+    crystal.x+=crystal.vx*dt;
+    crystal.y+=crystal.vy*dt;
+
+    const distFromCenter=Math.abs(crystal.x-640);
+    const edgeRatio=Math.max(0,distFromCenter-260)/130;
+    if(distFromCenter>260) stability-=level.stabilityDrain*(1+edgeRatio)*dt*5;
+    if(Math.abs(beam.angle)>.38) stability-=level.stabilityDrain*Math.abs(beam.angle)*dt*.7;
+    if(crystal.falling) stability-=level.stabilityDrain*dt*8;
+    if(distFromCenter<90&&Math.abs(beam.angle)<.28&&overBeam) stability=Math.min(100,stability+dt*1.2);
+
+    if(progress<100) {
+      const blocked=currentGate>=0;
+      if(!blocked) progress+=dt*level.speed;
+    }
+
+    const found=getGateAtProgress();
+    if(found>=0&&currentGate<0) {
+      currentGate=found; chordLog=[]; laneChallenge=levelNum===1?0:(found%level.lanes); progress=gateData[found].progress;
+      addFeedback('STRIKE THE CHORD',640,190,'#ffc868');
+    }
+
+    const allGatesOpen=gateData.every(g=>g.open);
+    if(progress>=100) {
+      if(allGatesOpen) {
+        progress=100; finishFlash+=dt; if(finishFlash>.8){ finishFlash=-10; score+=1000+Math.round(stability*8); completedScreen(); }
+      } else {
+        progress=99.2;
+        addFeedback('ALL GATES REQUIRED',640,220,'#ff7998');
+      }
+    }
+
+    stability-=dt*.055;
+    const crystalOutsideView=crystal.x<-35||crystal.x>1315||crystal.y>660;
+    const fellOffBeam=!crystal.onBeam&&crystal.falling&&(crystal.y>570||crystal.vy>520);
+    if(stability<=0||crystalOutsideView||fellOffBeam) {
+      stability=Math.max(0,stability); gameOverScreen();
+    }
+
+    gateFlash=Math.max(0,gateFlash-dt*1.8); shake=Math.max(0,shake-dt*32);
+    particles.forEach(p=>{p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=90*dt;p.vx*=.99;}); particles=particles.filter(p=>p.life>0);
+    ripples.forEach(r=>{r.life-=dt;r.ring+=dt*420;}); ripples=ripples.filter(r=>r.life>0);
+    feedback.forEach(f=>{f.life-=dt;f.y-=20*dt;}); feedback=feedback.filter(f=>f.life>0);
+
+    score+=dt*12;
+    updateHud();
+  }
+
+  function updateHud() {
+    hud.stability.style.width=Math.max(0,stability)+'%'; hud.progress.style.width=Math.min(100,progress)+'%';
+    hud.score.textContent=String(Math.floor(score)).padStart(4,'0'); hud.time.textContent=formatTime(elapsed);
+    const need=requiredChord(); hud.chord.textContent=currentGate>=0?(need.map(n=>n).slice(chordLog.length).join(' · ')||'CLEAR'):(NOTES[selectedNote].name+' ready');
+    hud.gates.textContent=gateData.filter(g=>g.open).length+' / '+gateData.length;
+    canvas.dataset.aligned=isAligned()?'true':'false';
+    canvas.dataset.lane=String(selectedLane);
+    canvas.dataset.currentGate=String(currentGate);
+  }
+
+  function drawRoseWindow() {
+    const cx=640,cy=320;
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(-.04);
+    ctx.globalAlpha=.24;
+    for(let i=0;i<12;i++){
+      ctx.save(); ctx.rotate(i*Math.PI/6);
+      const grad=ctx.createLinearGradient(0,0,0,-260);
+      grad.addColorStop(0,i%3===0?'#4e53a8':'#2f3d7e'); grad.addColorStop(1,i%3===0?'#9b55a0':'#1ac2ce');
+      ctx.fillStyle=grad; ctx.beginPath(); ctx.moveTo(-58,0); ctx.quadraticCurveTo(-42,-150,0,-270); ctx.quadraticCurveTo(42,-150,58,0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle='#d8d4ff44';ctx.lineWidth=3;ctx.stroke(); ctx.restore();
+    }
+    ctx.rotate(axisAngle*.05); ctx.strokeStyle='#67e7ff33';ctx.lineWidth=2;
+    for(let r=70;r<250;r+=45){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();}
+    ctx.restore();
+  }
+
+  function drawBackground() {
+    const bg=ctx.createLinearGradient(0,0,0,720); bg.addColorStop(0,'#090b20');bg.addColorStop(.55,'#161a3c');bg.addColorStop(1,'#08091a');ctx.fillStyle=bg;ctx.fillRect(0,0,1280,720);
+    ctx.fillStyle='#070918cc';ctx.fillRect(0,610,1280,110);
+    drawRoseWindow();
+    ctx.globalAlpha=.12;ctx.fillStyle='#67e7ff';
+    for(let i=0;i<24;i++){const x=(i*137+progress*4)%1280,y=120+(i*83)%420;ctx.beginPath();ctx.arc(x,y,1+(i%3),0,Math.PI*2);ctx.fill();}
+    ctx.globalAlpha=1;
+  }
+
+  function drawSymmetryAxes() {
+    ctx.save(); ctx.translate(640,390); ctx.rotate(axisAngle);
+    ctx.strokeStyle='rgba(103,231,255,.62)';ctx.lineWidth=3;ctx.setLineDash([14,9]);
+    ctx.beginPath();ctx.moveTo(-420,0);ctx.lineTo(420,0);ctx.moveTo(0,-210);ctx.lineTo(0,210);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#67e7ff';ctx.beginPath();ctx.arc(420,0,6,0,Math.PI*2);ctx.arc(-420,0,6,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=.12+alignmentValue()*(.18);ctx.fillStyle='#67e7ff';ctx.beginPath();ctx.arc(0,0,66,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+    ctx.restore();
+  }
+
+  function drawBeam() {
+    const cx=640,cy=470;
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(beam.angle*.32);
+    ctx.shadowBlur=24;ctx.shadowColor='#67e7ff55';
+    const beamGrad=ctx.createLinearGradient(-360,0,360,0);beamGrad.addColorStop(0,'#5c4a95');beamGrad.addColorStop(.5,'#d5d5f7');beamGrad.addColorStop(1,'#3f6fa8');
+    ctx.fillStyle=beamGrad;ctx.beginPath();ctx.moveTo(-390,-11);ctx.lineTo(390,-11);ctx.quadraticCurveTo(420,-8,410,8);ctx.lineTo(-410,8);ctx.quadraticCurveTo(-420,-8,-390,-11);ctx.fill();
+    ctx.strokeStyle='#ffdca3';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-390,-11);ctx.lineTo(390,-11);ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle='#171b3d';ctx.beginPath();ctx.moveTo(620,470);ctx.lineTo(660,470);ctx.lineTo(676,530);ctx.lineTo(604,530);ctx.closePath();ctx.fill();
+  }
+
+  function drawCrystal() {
+    const pulse=.5+.5*Math.sin(visualTime*6);
+    ctx.save();ctx.translate(crystal.x,crystal.y);ctx.rotate(visualTime*.35);
+    ctx.shadowBlur=24+18*pulse;ctx.shadowColor='#67e7ff';
+    const grad=ctx.createRadialGradient(-5,-7,2,0,0,22);grad.addColorStop(0,'#fff');grad.addColorStop(.18,'#bdfcff');grad.addColorStop(.55,'#69a8ff');grad.addColorStop(1,'#8d4bd1');
+    ctx.fillStyle=grad;ctx.beginPath();ctx.moveTo(0,-24);ctx.lineTo(18,-5);ctx.lineTo(12,18);ctx.lineTo(-12,18);ctx.lineTo(-18,-5);ctx.closePath();ctx.fill();
+    ctx.strokeStyle='#dffcff';ctx.lineWidth=1.5;ctx.stroke();ctx.restore();
+  }
+
+  function drawGate(gate,i) {
+    const x=980-(i*12); const y=gate.y;
+    ctx.save();ctx.translate(x,y);
+    ctx.rotate(Math.sin(visualTime*2+i)*.018);
+    ctx.shadowBlur=gate.open?28:12;ctx.shadowColor=gate.open?'#67e7ff':'#9b67ff';
+    ctx.fillStyle=gate.open?'#62dbe030':'#17142eea';ctx.strokeStyle=gate.open?'#67e7ff':'#9e78d0';ctx.lineWidth=4;
+    ctx.beginPath();ctx.moveTo(-58,-110);ctx.lineTo(58,-110);ctx.lineTo(58,110);ctx.lineTo(-58,110);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.strokeStyle=gate.open?'#fff2a8':'#4f456f';ctx.lineWidth=2;
+    for(let k=-35;k<=35;k+=35){ctx.beginPath();ctx.moveTo(k,-102);ctx.lineTo(k,102);ctx.stroke();}
+    ctx.fillStyle=gate.open?'#ffc868':'#a884da';ctx.beginPath();ctx.arc(0,0,18,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#090b20';ctx.font='bold 18px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(gate.open?'✓':'◆',0,1);
+    ctx.restore();
+  }
+
+  function drawShardWheel() {
+    const positions=levelNum===1?[640]:[430,850];
+    positions.forEach((x,li)=>{
+      ctx.save();ctx.translate(x,570);
+      for(let i=0;i<3;i++){
+        const a=(-Math.PI*.8)+i*Math.PI*.8/2;
+        const sx=Math.cos(a)*112,sy=Math.sin(a)*48;
+        const selected=li===selectedLane&&i===selectedNote;
+        ctx.save();ctx.translate(sx,sy);
+        ctx.shadowBlur=selected?22:8;ctx.shadowColor=NOTES[i].color;
+        ctx.fillStyle=selected?'#e8efff':NOTES[i].color;ctx.beginPath();ctx.moveTo(0,-30);ctx.lineTo(22,-8);ctx.lineTo(16,24);ctx.lineTo(-16,24);ctx.lineTo(-22,-8);ctx.closePath();ctx.fill();
+        ctx.fillStyle='#10142c';ctx.font='bold 17px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(NOTES[i].name,0,2);ctx.restore();
+      }
+      ctx.restore();
+    });
+  }
+
+  function drawChordPrompt() {
+    if(currentGate<0||state!=='playing') return;
+    const need=requiredChord();
+    ctx.save();ctx.textAlign='center';ctx.fillStyle='#090b20bb';ctx.fillRect(430,85,420,72);
+    ctx.strokeStyle='#ffc86888';ctx.strokeRect(430,85,420,72);
+    ctx.fillStyle='#ffc868';ctx.font='11px Trebuchet MS';ctx.fillText(levelNum===1?'RING THE CHORD':'SPLIT-LANE CHORD',640,108);
+    for(let i=0;i<need.length;i++){
+      const x=640-(need.length-1)*25+i*50;
+      ctx.fillStyle=i<chordLog.length?'#67e7ff': (i===chordLog.length?'#ffd99a':'#646985');
+      ctx.beginPath();ctx.arc(x,136,16,0,Math.PI*2);ctx.fill();ctx.fillStyle='#101326';ctx.font='bold 14px Georgia';ctx.fillText(need[i],x,140);
+      if(levelNum===2&&i===chordLog.length) ctx.strokeStyle='#ff77c8';ctx.strokeRect(x-20,116,40,40);
+    }
+    if(levelNum===2){ctx.fillStyle='#ff77c8';ctx.font='12px Trebuchet MS';ctx.fillText('Target lane: '+(laneChallenge===0?'LEFT':'RIGHT'),640,66);}
+    ctx.restore();
+  }
+
+  function drawFinishLine() {
+    const x=1120;
+    ctx.save();
+    ctx.globalAlpha=.92;
+    ctx.fillStyle='#090b20';ctx.fillRect(x-9,300,18,170);
+    ctx.strokeStyle='#ffc868';ctx.lineWidth=3;ctx.strokeRect(x-9,300,18,170);
+    ctx.shadowBlur=14;ctx.shadowColor='#ffc868';
+    for(let row=0;row<8;row++){
+      for(let col=0;col<2;col++){
+        ctx.fillStyle=(row+col)%2?'#ffc868':'#edf4ff';
+        ctx.fillRect(x-8+col*8,304+row*20,8,20);
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.shadowBlur=8;ctx.shadowColor=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;ctx.shadowBlur=0;
+    ripples.forEach(r=>{ctx.globalAlpha=Math.max(0,r.life*1.5);ctx.strokeStyle=r.color;ctx.lineWidth=3;ctx.beginPath();ctx.arc(r.x,r.y,r.ring,0,Math.PI*2);ctx.stroke();});ctx.globalAlpha=1;
+  }
+
+  function drawFeedback() { feedback.forEach(f=>{ctx.globalAlpha=Math.max(0,f.life);ctx.fillStyle=f.color;ctx.font='bold 15px Trebuchet MS';ctx.textAlign='center';ctx.shadowBlur=10;ctx.shadowColor=f.color;ctx.fillText(f.text,f.x,f.y);ctx.shadowBlur=0;});ctx.globalAlpha=1; }
+
+  function draw() {
+    ctx.save();
+    if(shake>0) ctx.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);
+    drawBackground(); drawSymmetryAxes();
+    gateData.forEach((g,i)=>{if(g.open||Math.abs(g.progress-progress)<20) drawGate(g,i);});
+    drawFinishLine();
+    drawBeam(); drawCrystal(); drawShardWheel(); drawChordPrompt(); drawParticles(); drawFeedback();
+    ctx.restore();
+  }
+
+  function loop(now) {
+    const dt=Math.min(.033,(now-lastTime)/1000||0); lastTime=now;
+    update(dt); draw(); requestAnimationFrame(loop);
+  }
+
+  function canvasPoint(e) { const r=canvas.getBoundingClientRect(); return {x:(e.clientX-r.left)*1280/r.width,y:(e.clientY-r.top)*720/r.height}; }
+  canvas.addEventListener('pointerdown',e=>{
+    if(state==='menu'||state==='instructions') return;
+    ensureAudio(); const p=canvasPoint(e);
+    const lanes=levelNum===1?[640]:[430,850];
+    lanes.forEach((x,li)=>{for(let i=0;i<3;i++){const a=(-Math.PI*.8)+i*Math.PI*.8/2,sx=x+Math.cos(a)*112,sy=570+Math.sin(a)*48; if(Math.hypot(p.x-sx,p.y-sy)<42){strikeShard(i,li);return;}}});
+  });
+
+  window.addEventListener('keydown',e=>{
+    if(['ArrowLeft','ArrowRight','Space','Escape','KeyA','KeyD','KeyP','KeyR','KeyQ','KeyL','Digit1','Digit2','Digit3'].includes(e.code)) e.preventDefault();
+    keys[e.code]=true;
+    if(e.repeat) return;
+    if(e.code==='Escape'||e.code==='KeyP'){if(state==='playing')pauseScreen();else if(state==='paused')resumeGame();}
+    if(e.code==='KeyR'&&state!=='menu')startLevel(levelNum);
+    if(e.code==='Digit1')selectedNote=0;
+    if(e.code==='Digit2')selectedNote=1;
+    if(e.code==='Digit3')selectedNote=2;
+    if(e.code==='KeyQ'&&levelNum===2)selectedLane=0;
+    if(e.code==='KeyL'&&levelNum===2)selectedLane=1;
+    if(e.code==='Space')strikeShard(selectedNote,selectedLane);
+  });
+  window.addEventListener('keyup',e=>{keys[e.code]=false;});
+  window.addEventListener('blur',()=>{if(state==='playing')pauseScreen();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pauseScreen();});
+
+  document.getElementById('pause-btn').onclick=()=>state==='playing'?pauseScreen():state==='paused'?resumeGame():null;
+  document.getElementById('restart-btn').onclick=()=>{if(state==='playing'||state==='paused'||state==='completed'||state==='gameover')startLevel(levelNum);};
+  document.getElementById('mute-btn').onclick=toggleMute;
+
+  document.querySelectorAll('[data-action]').forEach(btn=>btn.addEventListener('pointerdown',e=>{
+    e.preventDefault();ensureAudio();
+    if(btn.dataset.action==='left'||btn.dataset.action==='right') btn.setPointerCapture?.(e.pointerId);
+    const action=btn.dataset.action;
+    if(action==='left')keys.KeyA=true;
+    if(action==='right')keys.KeyD=true;
+    if(action==='lane0')selectedLane=0;
+    if(action==='lane1')selectedLane=1;
+    if(action==='note0')selectedNote=0;
+    if(action==='note1')selectedNote=1;
+    if(action==='note2')selectedNote=2;
+    if(action==='strike')strikeShard(selectedNote,selectedLane);
+  }));
+  const releaseTilt=(e)=>{const action=e.currentTarget.dataset.action;if(action==='left')keys.KeyA=false;if(action==='right')keys.KeyD=false;};
+  document.querySelectorAll('[data-action="left"],[data-action="right"]').forEach(btn=>{
+    btn.addEventListener('pointerup',releaseTilt);
+    btn.addEventListener('pointercancel',releaseTilt);
+    btn.addEventListener('lostpointercapture',releaseTilt);
+  });
+
+  initGame(1); menuScreen(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
